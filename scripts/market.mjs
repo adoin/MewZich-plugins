@@ -41,8 +41,21 @@ function assetJson(release, name) {
   return JSON.parse(assetBytes(asset).toString('utf8'));
 }
 function compare(a, b) { const x = a.split('.').map(Number), y = b.split('.').map(Number); for(let i=0;i<3;i++) { if(x[i]!==y[i]) return x[i]-y[i]; } return 0; }
+// The tags endpoint never returns drafts, so fall back to the release list
+// (which includes drafts for a token with contents:write).
+function findRelease(tag) {
+  const published = api(`repos/${repository}/releases/tags/${encodeURIComponent(tag)}`, true);
+  if (published) return published;
+  for (let page = 1; page <= 10; page++) {
+    const list = api(`repos/${repository}/releases?per_page=100&page=${page}`);
+    const match = list.find(r => r.tag_name === tag);
+    if (match) return match;
+    if (list.length < 100) break;
+  }
+  return null;
+}
 async function immutableRelease(tag, paths, source, latest, notes) {
-  let release = api(`repos/${repository}/releases/tags/${encodeURIComponent(tag)}`, true);
+  let release = findRelease(tag);
   if (release && !release.draft) {
     if (latest) {
       if (!release.body?.includes(`source_revision: ${source}`)) throw new Error('Market source mismatch');
@@ -61,7 +74,8 @@ async function immutableRelease(tag, paths, source, latest, notes) {
   await writeFile(notesFile, `${notes}\n\nsource_revision: ${source}\n`);
   if (!release) {
     execute('gh', ['release', 'create', tag, '--repo', repository, '--draft', '--target', source, '--title', tag, '--notes-file', notesFile]);
-    release = api(`repos/${repository}/releases/tags/${encodeURIComponent(tag)}`);
+    release = findRelease(tag);
+    if (!release) throw new Error(`Draft release not visible after create: ${tag}`);
   }
   for (const path of paths) {
     const name = path.split(/[\\/]/).pop();

@@ -1,0 +1,108 @@
+name: Validate and publish plugin market
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: plugin-market-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: false
+jobs:
+  market:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read SDK bootstrap ref
+        id: sdk
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref=$(tr -d '\r\n' < sdk-ref.txt)
+          [[ "$ref" == main || "$ref" =~ ^[a-f0-9]{40}$ ]] || { echo 'SDK ref must be main or a 40-character SHA'; exit 1; }
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: adoin/MewZich
+          ref: ${{ steps.sdk.outputs.ref }}
+          path: .sdk/MewZich
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Record actual SDK commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          git -C .sdk/MewZich rev-parse --verify HEAD > dist/sdk-resolved-sha.txt
+          grep -Eq '^[a-f0-9]{40}$' dist/sdk-resolved-sha.txt
+          echo "Resolved SDK: $(cat dist/sdk-resolved-sha.txt)" >> "$GITHUB_STEP_SUMMARY"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: .sdk/MewZich
+      - run: node --check scripts/market.mjs
+      - run: node scripts/market.mjs validate
+        env:
+          MEWZICH_SDK_ROOT: ${{ github.workspace }}/.sdk/MewZich
+      - if: github.event_name != 'pull_request'
+        run: node scripts/market.mjs package
+        env:
+          MEWZICH_SDK_ROOT: ${{ github.workspace }}/.sdk/MewZich
+      - uses: actions/upload-artifact@v4
+        with:
+          name: market-validation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+      - name: Save resolved SDK for publish job
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-sdk
+          path: dist/sdk-resolved-sha.txt
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: market
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: resolved-sdk
+          path: dist
+      - id: sdk
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref=$(cat dist/sdk-resolved-sha.txt)
+          [[ "$ref" =~ ^[a-f0-9]{40}$ ]] || exit 1
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: adoin/MewZich
+          ref: ${{ steps.sdk.outputs.ref }}
+          path: .sdk/MewZich
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: .sdk/MewZich
+      - run: node scripts/market.mjs publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MEWZICH_SDK_ROOT: ${{ github.workspace }}/.sdk/MewZich
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: published-market-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: warn

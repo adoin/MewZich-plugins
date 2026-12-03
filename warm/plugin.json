@@ -1,0 +1,14 @@
+{
+  "api_version": 1,
+  "id": "com.mewzich.warm",
+  "name": "暖声工作台",
+  "version": "1.0.0",
+  "description": "预留增益余量、轻微低频增强、立体声宽度和峰值限制；默认关闭。",
+  "panel": null,
+  "dsp": [
+    { "type": "gain", "db": -3 },
+    { "type": "eq3", "low_db": 2, "mid_db": 0, "high_db": -1 },
+    { "type": "stereo_width", "amount": 1.05 },
+    { "type": "limiter", "ceiling_db": -1 }
+  ]
+}

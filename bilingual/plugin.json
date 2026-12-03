@@ -1,0 +1,14 @@
+{
+  "api_version": 1,
+  "id": "com.mewzich.bilingual",
+  "name": "双语歌词",
+  "version": "1.0.0",
+  "description": "YRC 片段高亮、按行歌词及匹配的双语翻译。",
+  "panel": {
+    "slot": "lyrics",
+    "widgets": ["lyrics"],
+    "font_scale": 1.15,
+    "translation": true,
+    "lyric_lines": 5
+  }
+}

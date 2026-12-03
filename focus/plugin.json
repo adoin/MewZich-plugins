@@ -1,0 +1,14 @@
+{
+  "api_version": 1,
+  "id": "com.mewzich.focus",
+  "name": "专注播放",
+  "version": "1.0.0",
+  "description": "简洁的播放信息与控制面板，跟随应用主题。",
+  "panel": {
+    "slot": "playback",
+    "widgets": ["status", "title", "artist", "album", "controls", "progress"],
+    "font_scale": 1.1,
+    "translation": false,
+    "lyric_lines": 3
+  }
+}

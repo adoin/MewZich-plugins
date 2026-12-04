@@ -20,8 +20,8 @@ node scripts/market.mjs package
 
 工作流 `.github/workflows/publish-market.yml` 在 push main / 手动 main 运行；PR 只校验。SDK checkout 位于 `.sdk/MewZich`，按 `sdk-ref.txt` 获取，校验 job 记录真实 resolved SHA 并传给发布 job，避免两 job 使用漂移的 main。`sdk-api-version.txt` 为 `1`。
 
-`sdk-ref.txt=main` 仅用于两仓尚无初始 commit 的 bootstrap。首次有可用 SDK 提交后，改为经过验证的真实40位 SHA，不能编造或填零；main 浮动时旧快照重跑遇到 SDK 差异会拒绝覆盖，固定 SHA 可避免此问题。
+`sdk-ref.txt` 已固定为主仓真实40位 SHA。宿主插件协议变化后，改为新的已验证 SHA，不能编造或填零，也不要改回浮动的 `main`：旧快照重跑遇到 SDK 差异会拒绝覆盖。
 
 市场单包 Release 为 `<id>/v<version>`、latest=false；完整 `market/<commit>` Release 的 `plugin-market.json` 使用 schema2、latest=true，并包含摘要、资产ID和源码/SDK SHA。每次按当前目录生成完整快照；同版本复用旧不可变资产，源码变化只警告，不覆写。新版本才发布单包，版本倒退失败。详见 [发行协议](docs/publishing.md)。
 
-仅发布 job 在本仓获得 contents:write；SDK checkout 只读，不需要额外 token、跨仓派发或 Pages。发布 concurrency 不取消在途任务。未在远端执行本工作流；两仓缺少初始 commit 时无法 checkout SDK main 或发布真实快照。
+仅发布 job 在本仓获得 contents:write；SDK checkout 只读，不需要额外 token、跨仓派发或 Pages。发布 concurrency 不取消在途任务。首个市场快照已由本工作流发布。

@@ -24,4 +24,4 @@ GitHub Actions 只在本仓用 GITHUB_TOKEN contents:write 发布，无 Pages/�
 
 ## 上线前
 
-先建立并推送经审核的初始提交；主仓 SDK main 可获取后固定 sdk-ref.txt。由维护者手动确认 schema、权限、同版本复用、失败恢复、客户端摘要验证及平台运行。当前工作流只在本地做静态/轻量检查，未实际发布或触发远端任务。
+两仓已有初始提交，sdk-ref.txt 已固定，首个 market 快照已发布。新增或更新插件后，由维护者确认 schema、权限、同版本复用、失败恢复与客户端摘要验证。

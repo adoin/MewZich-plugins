@@ -74,7 +74,11 @@ async function immutableRelease(tag, paths, source, latest, notes) {
   await writeFile(notesFile, `${notes}\n\nsource_revision: ${source}\n`);
   if (!release) {
     execute('gh', ['release', 'create', tag, '--repo', repository, '--draft', '--target', source, '--title', tag, '--notes-file', notesFile]);
-    release = findRelease(tag);
+    // A new draft can take a few seconds to appear in the release list.
+    for (let attempt = 0; attempt < 10 && !release; attempt++) {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000);
+      release = findRelease(tag);
+    }
     if (!release) throw new Error(`Draft release not visible after create: ${tag}`);
   }
   for (const path of paths) {
